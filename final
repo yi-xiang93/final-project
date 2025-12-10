@@ -1,0 +1,78 @@
+import cv2
+import numpy as np
+import time
+
+def main():
+    cap = None
+    for i in [0, 2, 1, 3]:
+        temp_cap = cv2.VideoCapture(i, cv2.CAP_V4L2)
+        if temp_cap.isOpened():
+            cap = temp_cap
+            print(f"Camera found at index {i}")
+            break
+        temp_cap.release()
+    
+    if cap is None:
+        print("Error: No camera found.")
+        return
+
+    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+
+    font = cv2.FONT_HERSHEY_SIMPLEX
+    
+    time.sleep(2)
+
+    print("System started. Press 'q' to exit...")
+
+    cv2.namedWindow('Security System', cv2.WINDOW_NORMAL)
+    cv2.setWindowProperty('Security System', cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN)
+
+    fail_count = 0
+
+    while True:
+        ret, frame = cap.read()
+        
+        if not ret:
+            fail_count += 1
+            print(f"Warning: Failed to grab frame ({fail_count}/10)")
+            if fail_count > 10:
+                print("Error: Camera disconnected.")
+                break
+            time.sleep(0.1)
+            continue
+        
+        fail_count = 0
+
+        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        avg_brightness = np.mean(gray)
+
+        if avg_brightness < 30:
+            lock_screen = np.zeros((480, 640, 3), np.uint8)
+            lock_screen[:] = (0, 0, 255)
+
+            text = "LOCKED"
+            text_size = cv2.getTextSize(text, font, 2, 3)[0]
+            text_x = (640 - text_size[0]) // 2
+            text_y = (480 + text_size[1]) // 2
+
+            cv2.putText(lock_screen, text, (text_x, text_y), font, 2, (255, 255, 255), 3, cv2.LINE_AA)
+            
+            debug_text = f"Brightness: {int(avg_brightness)}"
+            cv2.putText(lock_screen, debug_text, (10, 450), font, 0.7, (255, 255, 255), 1, cv2.LINE_AA)
+            
+            cv2.imshow('Security System', lock_screen)
+        else:
+            status_text = f"UNLOCKED - Brightness: {int(avg_brightness)}"
+            cv2.putText(frame, status_text, (10, 50), font, 0.8, (0, 255, 0), 2, cv2.LINE_AA)
+            
+            cv2.imshow('Security System', frame)
+
+        if cv2.waitKey(1) & 0xFF == ord('q'):
+            break
+
+    cap.release()
+    cv2.destroyAllWindows()
+
+if __name__ == "__main__":
+    main()
